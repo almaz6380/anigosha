@@ -46,6 +46,13 @@ const T = {
   de: {
     fandomHook: (k) => `Nur echte ${k}-Fans schaffen alle drei. 👀`,
     ladderHook: 'Leicht, mittel, schwer — bei welcher bist du raus?',
+    duellHook: (k) => `${k} — welcher Fandom ist schlauer? ⚔️`,
+    duellBody: [
+      'Eine Frage pro Serie, gleich schwer. Welche hattest du richtig?',
+      'Schreib dein Team in die Kommentare 👇',
+      '',
+      'Alle Fragen kommen aus Anigosha — 804 Stück, 12 Serien, dazu Duelle gegen echte Gegner.',
+    ].join('\n'),
     body: (n) => [
       `${n} Fragen. Wie viele hattest du richtig?`,
       'Schreib deine Punktzahl in die Kommentare 👇',
@@ -57,6 +64,13 @@ const T = {
   en: {
     fandomHook: (k) => `Only real ${k} fans get all three. 👀`,
     ladderHook: 'Easy, medium, hard — where did you drop out?',
+    duellHook: (k) => `${k} — which fandom is smarter? ⚔️`,
+    duellBody: [
+      'One question per series, same difficulty. Which did you get right?',
+      'Drop your team in the comments 👇',
+      '',
+      'All questions come from Anigosha — 804 of them, 12 series, plus duels against real opponents.',
+    ].join('\n'),
     body: (n) => [
       `${n} questions. How many did you get?`,
       'Drop your score in the comments 👇',
@@ -86,6 +100,14 @@ export function baueCaption(storyboard) {
       // Eine Ansage hat keine Serie — hier trägt die Marke zuerst.
       tags: [...EIGEN, ...BREIT[lang]],
     };
+  }
+
+  // Duell: je Serie zwei enge Tags, dann die Marke. So stehen beide
+  // Fandoms unter dem Video — genau die beiden Lager, die streiten sollen.
+  if (format === 'duell') {
+    const eng = fragen.flatMap((f) => (FANDOM[f.slug] ?? []).slice(0, 2));
+    const hook = t.duellHook(katName);
+    return { hook, text: `${hook}\n\n${t.duellBody}`, tags: [...eng, ...EIGEN, ...BREIT[lang]] };
   }
 
   const hook = format === 'fandom' ? t.fandomHook(katName) : t.ladderHook;

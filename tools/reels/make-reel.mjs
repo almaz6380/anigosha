@@ -9,10 +9,10 @@
 //       --cta "Jetzt updaten"
 //
 // Optionen:
-//   --format   fandom | ladder | ansage   (Pflicht)
+//   --format   fandom | ladder | duell | ansage   (Pflicht)
 //   --text     <satz>                     (nur ansage, Pflicht)
 //   --cta      <zeile>                    (nur ansage, optional)
-//   --category <slug>                     (nur fandom)
+//   --category <slug>                     (fandom; bei duell optional "a,b")
 //   --stores   ios,android                Store-Knoepfe im Abspann (Vorgabe: beide)
 //   --lang     de | en                    (Standard de)
 //   --seed     <zahl>                     gleiche Zahl = gleiches Reel
@@ -52,7 +52,7 @@ const bytesLesbar = (b) => `${(b / 1024 / 1024).toFixed(1)} MB`;
 async function main() {
   const a = argumente(process.argv.slice(2));
   if (!a.format) {
-    console.error('Fehlt: --format fandom|ladder|ansage   (siehe Kopf der Datei)');
+    console.error('Fehlt: --format fandom|ladder|duell|ansage   (siehe Kopf der Datei)');
     process.exit(1);
   }
   // ⚠ Hier abfangen, nicht erst im Storyboard: Ohne Text stuende die Ansage
@@ -82,7 +82,7 @@ async function main() {
   const name = [
     'anigosha',
     a.format,
-    a.category ?? 'mix',
+    (a.category ?? 'mix').replace(',', '-vs-'),
     a.lang,
     `s${a.seed}`,
   ].join('-');

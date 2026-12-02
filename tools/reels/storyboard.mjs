@@ -35,6 +35,11 @@ const TEXTE = {
     hookLadder: 'Wie weit\nkommst du?',
     hookSubFandom: 'Antworte mit, bevor die Zeit abläuft',
     hookSubLadder: 'Leicht → Mittel → Schwer',
+    hookDuell: (a, b) => `${a}\nvs.\n${b}`,
+    hookSubDuell: 'Eine Frage pro Serie — welcher Fandom ist schlauer?',
+    rundeDuell: (i, serie) => `Runde ${i} · ${serie}`,
+    duellOutroTitel: 'Welches Team\nwar besser?',
+    duellKommentar: 'Schreib dein Team in die Kommentare 👇',
     stufe: { 1: 'Leicht', 2: 'Mittel', 3: 'Schwer' },
     frageVon: (i, n) => `Frage ${i} von ${n}`,
     wusstest: 'Wusstest du?',
@@ -55,6 +60,11 @@ const TEXTE = {
     hookLadder: 'How far\ndo you get?',
     hookSubFandom: 'Answer along before the timer runs out',
     hookSubLadder: 'Easy → Medium → Hard',
+    hookDuell: (a, b) => `${a}\nvs.\n${b}`,
+    hookSubDuell: 'One question per series — which fandom is smarter?',
+    rundeDuell: (i, serie) => `Round ${i} · ${serie}`,
+    duellOutroTitel: 'Which team\nwon?',
+    duellKommentar: 'Drop your team in the comments 👇',
     stufe: { 1: 'Easy', 2: 'Medium', 3: 'Hard' },
     frageVon: (i, n) => `Question ${i} of ${n}`,
     wusstest: 'Did you know?',
@@ -89,11 +99,26 @@ function fragenWaehlen({ format, kategorie, fragen, r }) {
       auswahl.push(gewaehlt);
     }
     void slugs;
+  } else if (format === 'duell') {
+    // Zwei Serien gegeneinander, je eine Frage DERSELBEN Stufe — sonst waere
+    // das Duell schon vor der ersten Antwort entschieden. Mittel, weil eine
+    // leichte Frage keinen Streit ausloest und eine schwere fast niemand kann.
+    // --category "a,b" legt das Paar fest, sonst waehlt der Seed.
+    const slugs = [...new Set(fragen.map((f) => f.slug))].sort();
+    let paar = kategorie ? kategorie.split(',').map((x) => x.trim()).filter(Boolean) : [];
+    if (paar.length && paar.length !== 2) throw new Error('Format "duell": --category braucht genau zwei Serien, z. B. one_piece,naruto');
+    for (const slug of paar) if (!slugs.includes(slug)) throw new Error(`Keine Fragen für Kategorie "${slug}"`);
+    if (paar.length === 2 && paar[0] === paar[1]) throw new Error('Format "duell": zwei VERSCHIEDENE Serien');
+    if (!paar.length) {
+      const a = zieh(slugs, r);
+      paar = [a, zieh(slugs.filter((x) => x !== a), r)];
+    }
+    for (const slug of paar) auswahl.push(zieh(fragen.filter((f) => f.slug === slug && f.difficulty === 2), r));
   } else if (format === 'ansage') {
     // Eine Ansage hat keine Fragen — ihr Text kommt von aussen.
     return [];
   } else {
-    throw new Error(`Unbekanntes Format "${format}" (fandom | ladder | ansage)`);
+    throw new Error(`Unbekanntes Format "${format}" (fandom | ladder | duell | ansage)`);
   }
 
   return auswahl;
@@ -132,7 +157,9 @@ export function baueStoryboard({
   if (!t) throw new Error(`Sprache "${lang}" nicht vorgesehen (de | en)`);
 
   const auswahl = fragenWaehlen({ format, kategorie, fragen, r });
-  const katName = kategorie && auswahl.length ? auswahl[0].kategorie[lang] : null;
+  const katName = format === 'duell'
+    ? auswahl.map((f) => f.kategorie[lang]).join(' vs. ')
+    : kategorie && auswahl.length ? auswahl[0].kategorie[lang] : null;
 
   const bloecke = [];
   let start = 0;
@@ -157,6 +184,12 @@ export function baueStoryboard({
       typ: 'hook', titel: text, sub: cta ?? '',
       titelGroesse: mass.groesse, titelTop: mass.top,
     }, stand);
+  } else if (format === 'duell') {
+    schieben({
+      typ: 'hook',
+      titel: t.hookDuell(auswahl[0].kategorie[lang], auswahl[1].kategorie[lang]),
+      sub: t.hookSubDuell,
+    }, HOOK_DAUER);
   } else {
     schieben(
       {
@@ -174,7 +207,7 @@ export function baueStoryboard({
         typ: 'frage',
         nummer: i + 1,
         gesamt: auswahl.length,
-        label: t.frageVon(i + 1, auswahl.length),
+        label: format === 'duell' ? t.rundeDuell(i + 1, f.kategorie[lang]) : t.frageVon(i + 1, auswahl.length),
         stufe: t.stufe[f.difficulty],
         difficulty: f.difficulty,
         serie: f.kategorie[lang],
@@ -191,10 +224,10 @@ export function baueStoryboard({
   schieben(
     {
       typ: 'outro',
-      titel: format === 'ansage' ? t.ansageOutroTitel : t.outroTitel,
+      titel: format === 'ansage' ? t.ansageOutroTitel : format === 'duell' ? t.duellOutroTitel : t.outroTitel,
       sub: t.outroSub,
       cta: t.outroCta,
-      kommentar: format === 'ansage' ? t.ansageKommentar : t.kommentar,
+      kommentar: format === 'ansage' ? t.ansageKommentar : format === 'duell' ? t.duellKommentar : t.kommentar,
     },
     OUTRO_DAUER,
   );
